@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>뿌직똥뿌직 게임</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #1f1f2b;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+    }
+    .wrap { text-align: center; }
+    h1 { margin: 0 0 8px; font-size: 2rem; }
+    p { margin: 6px 0; }
+    canvas {
+      background: linear-gradient(#2b2b3d, #111118);
+      border: 3px solid #6d4cff;
+      border-radius: 12px;
+      box-shadow: 0 0 20px #0008;
+    }
+    .help { opacity: 0.85; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>💨 뿌직똥뿌직 게임 💩</h1>
+    <p>좌우 방향키로 움직여서 떨어지는 똥을 받아라!</p>
+    <p id="score">점수: 0</p>
+    <p id="lives">목숨: 3</p>
+    <canvas id="game" width="420" height="560"></canvas>
+    <p class="help">게임오버 시 스페이스바로 재시작</p>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const livesEl = document.getElementById('lives');
+
+    const state = {
+      player: { x: 190, y: 500, w: 70, h: 24, speed: 6 },
+      poops: [],
+      keys: { left: false, right: false },
+      score: 0,
+      lives: 3,
+      spawnTick: 0,
+      spawnRate: 50,
+      poopSpeed: 2,
+      gameOver: false,
+    };
+
+    function spawnPoop() {
+      const size = 22 + Math.random() * 12;
+      state.poops.push({
+        x: Math.random() * (canvas.width - size),
+        y: -size,
+        size,
+      });
+    }
+
+    function drawPlayer() {
+      const p = state.player;
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = '#000';
+      ctx.font = '16px sans-serif';
+      ctx.fillText('받이통', p.x + 8, p.y + 17);
+    }
+
+    function drawPoop(x, y, size) {
+      ctx.font = `${size}px serif`;
+      ctx.fillText('💩', x, y);
+    }
+
+    function update() {
+      if (state.gameOver) return;
+
+      if (state.keys.left) state.player.x -= state.player.speed;
+      if (state.keys.right) state.player.x += state.player.speed;
+      state.player.x = Math.max(0, Math.min(canvas.width - state.player.w, state.player.x));
+
+      state.spawnTick++;
+      if (state.spawnTick >= state.spawnRate) {
+        spawnPoop();
+        state.spawnTick = 0;
+      }
+
+      for (let i = state.poops.length - 1; i >= 0; i--) {
+        const poop = state.poops[i];
+        poop.y += state.poopSpeed;
+
+        const caught =
+          poop.x < state.player.x + state.player.w &&
+          poop.x + poop.size > state.player.x &&
+          poop.y > state.player.y &&
+          poop.y < state.player.y + state.player.h + poop.size / 2;
+
+        if (caught) {
+          state.poops.splice(i, 1);
+          state.score += 1;
+
+          if (state.score % 8 === 0) {
+            state.poopSpeed += 0.35;
+            state.spawnRate = Math.max(18, state.spawnRate - 3);
+          }
+          continue;
+        }
+
+        if (poop.y > canvas.height + 20) {
+          state.poops.splice(i, 1);
+          state.lives -= 1;
+          if (state.lives <= 0) {
+            state.gameOver = true;
+          }
+        }
+      }
+
+      scoreEl.textContent = `점수: ${state.score}`;
+      livesEl.textContent = `목숨: ${state.lives}`;
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#ffffff14';
+      for (let i = 0; i < 50; i++) {
+        ctx.fillRect((i * 83) % canvas.width, (i * 47 + performance.now() * 0.02) % canvas.height, 2, 2);
+      }
+
+      drawPlayer();
+      for (const poop of state.poops) drawPoop(poop.x, poop.y, poop.size);
+
+      if (state.gameOver) {
+        ctx.fillStyle = '#000a';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 34px sans-serif';
+        ctx.fillText('게임 오버!', canvas.width / 2, canvas.height / 2 - 12);
+        ctx.font = '22px sans-serif';
+        ctx.fillText(`최종 점수: ${state.score}`, canvas.width / 2, canvas.height / 2 + 26);
+        ctx.font = '16px sans-serif';
+        ctx.fillText('스페이스바를 눌러 재시작', canvas.width / 2, canvas.height / 2 + 60);
+        ctx.textAlign = 'start';
+      }
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function resetGame() {
+      state.player.x = 190;
+      state.poops = [];
+      state.score = 0;
+      state.lives = 3;
+      state.spawnTick = 0;
+      state.spawnRate = 50;
+      state.poopSpeed = 2;
+      state.gameOver = false;
+      scoreEl.textContent = '점수: 0';
+      livesEl.textContent = '목숨: 3';
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') state.keys.left = true;
+      if (e.key === 'ArrowRight') state.keys.right = true;
+      if (e.code === 'Space' && state.gameOver) resetGame();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft') state.keys.left = false;
+      if (e.key === 'ArrowRight') state.keys.right = false;
+    });
+
+    loop();
+  </script>
+</body>
+</html>
